@@ -336,6 +336,7 @@ body.ws-viewonly #adminStage :is([data-act="adduser"],[data-act="addsave"],[data
       <div id="backToSignin" style="font-size:12px;color:#8fbf9f;font-weight:600;cursor:pointer;margin-bottom:20px">← Back to sign in</div>
       <div style="font-family:var(--font-display);font-size:28px;margin-bottom:8px;color:#f4f1e8">Reset password</div>
       <div style="font-size:15px;color:rgba(244,241,232,.5);margin-bottom:24px">Enter your email and we’ll send you reset instructions.</div>
+      <div id="linkNotice" style="display:none;background:var(--red-bg);border:1px solid var(--red-border);border-radius:8px;padding:12px 14px;font-size:13px;color:var(--red);margin-bottom:16px;line-height:1.5">This link was already used or has expired. Each email link works only once. Enter your email to get a new one.</div>
       <div id="resetDone" style="display:none;background:var(--green-bg);border:1px solid var(--green-border);border-radius:8px;padding:14px 16px;font-size:13px;color:var(--green);text-align:center">Reset link sent. Check your inbox.</div>
       <div id="resetFields">
         <div style="margin-bottom:16px"><label class="form-label" style="font-size:10px;letter-spacing:2px">EMAIL ADDRESS</label><input class="form-input" id="resetEmail" type="email"/></div>
@@ -435,16 +436,20 @@ var COMMERCIAL_ROLES={admin:1,power_user:1,commercial:1,marketing:1};
 /* Mirror farm_can_read()'s role set exactly. Card is cosmetic; the module + RLS are the real gate. */
 var FARM_ROLES={admin:1,power_user:1,agronomy_admin:1,agronomy_viewer:1,commercial:1};
 var DALOS_LINK=(function(){
-  var out={type:null,access_token:null,refresh_token:null,error:null};
+  var out={type:null,access_token:null,refresh_token:null,error:null,linkDead:false,inviteOnly:false};
   try{
     var h=(location.hash||'').replace(/^#/,'');
+    var sp=new URLSearchParams(location.search||'');
     if(h){var hp=new URLSearchParams(h);
       out.error=hp.get('error_description')||hp.get('error');
+      var ec=hp.get('error_code')||'';
+      /* used / expired email link: Supabase sends #error=access_denied&error_code=otp_expired */
+      if(out.error&&(ec==='otp_expired'||hp.get('error')==='access_denied'||sp.get('invite')==='1'))out.linkDead=true;
       var t=hp.get('type');
-      if(t==='invite'||t==='recovery'){out.type=t;out.access_token=hp.get('access_token');out.refresh_token=hp.get('refresh_token');}
+      if(!out.error&&(t==='invite'||t==='recovery')){out.type=t;out.access_token=hp.get('access_token');out.refresh_token=hp.get('refresh_token');}
     }
-    var sp=new URLSearchParams(location.search||'');
-    if(!out.type&&sp.get('invite')==='1')out.type='invite';
+    /* ?invite=1 with no tokens (link reopened, or tab restored): decided after checking for a session */
+    if(!out.type&&!out.error&&sp.get('invite')==='1')out.inviteOnly=true;
   }catch(e){}
   return out;
 })();
@@ -477,7 +482,7 @@ function setBusy(btn,on,b,i){btn.disabled=on;btn.style.opacity=on?'.7':'1';btn.t
 function showErr(m){var e=$('err');e.textContent=m;e.style.display=m?'block':'none';}
 $('togglePw').onclick=function(){var p=$('pw');if(p.type==='password'){p.type='text';this.textContent='Hide';}else{p.type='password';this.textContent='Show';}};
 $('forgotBtn').onclick=function(){$('signinForm').style.display='none';$('resetForm').style.display='block';$('resetEmail').value=$('email').value;};
-$('backToSignin').onclick=function(){$('resetForm').style.display='none';$('signinForm').style.display='block';$('resetErr').style.display='none';$('resetDone').style.display='none';$('resetFields').style.display='block';};
+$('backToSignin').onclick=function(){$('linkNotice').style.display='none';$('resetForm').style.display='none';$('signinForm').style.display='block';$('resetErr').style.display='none';$('resetDone').style.display='none';$('resetFields').style.display='block';};
 function showLogin(){$('loginStage').style.display='flex';}
 function showSetPw(mode){
   $('loginStage').style.display='flex';
@@ -772,8 +777,20 @@ function tryReset(){
 }
 $('resetBtn').onclick=tryReset;
 $('resetEmail').addEventListener('keydown',function(e){if(e.key==='Enter')tryReset();});
-if(DALOS_LINK.type==='invite'||DALOS_LINK.type==='recovery'){
+/* Dead email link: open "Reset password" with the reason shown, so the user can get a fresh link right away
+   instead of filling a password form that can only fail. */
+function showLinkDead(){
+  try{history.replaceState(null,'',location.pathname);}catch(e){}
+  showLogin();$('signinForm').style.display='none';$('setPwForm').style.display='none';$('resetForm').style.display='block';
+  $('linkNotice').style.display='block';$('resetEmail').focus();
+}
+if(DALOS_LINK.linkDead){
+  showLinkDead();
+}else if(DALOS_LINK.type==='invite'||DALOS_LINK.type==='recovery'){
   showSetPw(DALOS_LINK.type);
+}else if(DALOS_LINK.inviteOnly){
+  /* reopened ?invite=1 page: fine only if the earlier click already signed them in */
+  sb.auth.getSession().then(function(s){if(s&&s.data&&s.data.session){showSetPw('invite');}else{showLinkDead();}}).catch(showLinkDead);
 }else if(DALOS_LINK.error){
   showLogin();showErr(DALOS_LINK.error);
 }else{
