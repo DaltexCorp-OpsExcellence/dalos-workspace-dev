@@ -446,6 +446,9 @@ var DALOS_LINK=(function(){
       /* used / expired email link: Supabase sends #error=access_denied&error_code=otp_expired */
       if(out.error&&(ec==='otp_expired'||hp.get('error')==='access_denied'||sp.get('invite')==='1'))out.linkDead=true;
       var t=hp.get('type');
+      /* New users get a recovery-type link (create-user makes the account first), sent to ?invite=1: greet them as new.
+         Forgot-password links never carry ?invite=1, so they keep the reset wording. */
+      if(t==='recovery'&&sp.get('invite')==='1')t='invite';
       if(!out.error&&(t==='invite'||t==='recovery')){out.type=t;out.access_token=hp.get('access_token');out.refresh_token=hp.get('refresh_token');}
     }
     /* ?invite=1 with no tokens (link reopened, or tab restored): decided after checking for a session */
