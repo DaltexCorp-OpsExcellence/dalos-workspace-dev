@@ -28,6 +28,7 @@ var ADM_ROLES={
   qc_manager:{label:'QC Manager',perms:{viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,escalate:1,allPackhouses:1,viewShipments:1}},
   ph_manager:{label:'Packhouse Manager',perms:{viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,viewShipments:1}},
   qc_supervisor:{label:'QC Supervisor',perms:{viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,viewAnalytics:1,escalate:1}},
+  shipments_doc:{label:'Shipments Doc',perms:{viewShipments:1}},
   inspector:{label:'Inspector',perms:{viewFG:1,createFG:1,editFG:1}},
   commercial:{label:'Commercial / Export',perms:{viewFG:1,editFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,allPackhouses:1,viewShipments:1,viewCRM:1,editCRM:1,viewLeads:1,editLeadStatus:1}},
   marketing:{label:'Marketing',perms:{viewCRM:1,viewLeads:1,editLeadStatus:1,manageLeads:1}},
@@ -45,7 +46,7 @@ var ADM_LC_ROWS=[
 ];
 /* Vision: roles whose packhouse access is always "All" (users loader + togglePHForUser). */
 var ADM_ALL_PH={admin:1,qc_manager:1,board:1,commercial:1,executive:1};
-var ADM_ROLE_CLS={admin:'r-admin',power_user:'r-pu',board:'r-board',qc_manager:'r-qc',ph_manager:'r-qc',qc_supervisor:'r-qc',inspector:'r-qc',commercial:'r-com',marketing:'r-mkt',client_qc:'r-cqc',executive:'r-exec',agronomy_admin:'r-agro',agronomy_viewer:'r-agro'};
+var ADM_ROLE_CLS={admin:'r-admin',power_user:'r-pu',board:'r-board',qc_manager:'r-qc',ph_manager:'r-qc',qc_supervisor:'r-qc',inspector:'r-qc',shipments_doc:'r-cqc',commercial:'r-com',marketing:'r-mkt',client_qc:'r-cqc',executive:'r-exec',agronomy_admin:'r-agro',agronomy_viewer:'r-agro'};
 var ADM_VISION_KEYS=Object.keys(ADM_PERM_LABELS).filter(function(k){return !ADM_CRM_SET[k];});
 var ADM_CRM_KEYS=Object.keys(ADM_PERM_LABELS).filter(function(k){return ADM_CRM_SET[k];});
 var ADM_TEST_RE=/\b(test|testing|dummy|demo)\b|^test|test@|\+test/i;
@@ -67,6 +68,7 @@ var AD={
   cfg:null,cfgErr:'',
   f:{q:'',role:'',app:'',status:'active',test:false,page:0},
   rowMenu:null,drawer:null,dlg:null,
+  doc:{users:null,rows:null,err:''}, /* Shipments Doc role: departments per person, ticked fields per department */
   mxApp:'all',aaQ:'',
   st:{sub:'packhouses',q:'',test:false,pend:{},pendVar:{},nv:{},busy:false}
 };
@@ -208,7 +210,8 @@ function aRegWords(role,mem){
 function aAppsOf(u){var a=aAnalytics(u);return {vision:aHasVision(u.role),analytics:a==='auto'||a==='yes',commercial:aHasCom(u.role),landcloud:!!aLc(u.role)};}
 function aAccessWords(u){
   var on=[],off=[];
-  if(aHasVision(u.role))on.push('<b>Vision:</b> '+aEsc(aPhWords(u.role,u.packhouses)));else off.push('Vision');
+  if(u.role===DOC_ROLE)on.push('<b>Vision:</b> '+aEsc(docWords(u.id)));
+  else if(aHasVision(u.role))on.push('<b>Vision:</b> '+aEsc(aPhWords(u.role,u.packhouses)));else off.push('Vision');
   var a=aAnalytics(u);
   if(a==='auto')on.push('<b>Analytics:</b> yes (admin)');else if(a==='yes')on.push('<b>Analytics:</b> yes');else if(a==='pending')on.push('<b>Analytics:</b> requested');else if(a==='no')off.push('Analytics');
   if(aHasCom(u.role))on.push('<b>Commercial:</b> '+aEsc(aRegWords(u.role,AD.regMem[u.id])));else off.push('Commercial');
@@ -256,7 +259,7 @@ function admBuild(){
   st.addEventListener('dragend',function(){AD._drag=null;});
   document.addEventListener('mousedown',function(e){if(AD.rowMenu&&!e.target.closest('.kw')){AD.rowMenu=null;admRender();}},true);
   /* staged settings / drawer edits: warn before the tab is closed or reloaded */
-  window.addEventListener('beforeunload',function(e){if(aStPendCount()||admChanges().length||feChanges('insp').length||feChanges('cqc').length||grCount()){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('beforeunload',function(e){if(aStPendCount()||admChanges().length||docDirty()||feChanges('insp').length||feChanges('cqc').length||grCount()){e.preventDefault();e.returnValue='';}});
   var av=document.getElementById('admAv');
   try{wsBindAvatar(av);}catch(e){}
   AD.built=true;
@@ -271,7 +274,7 @@ function adminShow(user){
   var prev=AD.sec;AD.sec=admSecFromHash();
   /* power user on #admin/access or #admin/activity → bounce to Users; those RPCs are never called */
   if(ADM_GRANT_SECS[AD.sec]&&!aGrant()){AD.sec='users';try{history.replaceState(null,'',location.pathname+location.search+'#admin/users');}catch(e){}}
-  if(AD.users===null&&!AD._usersStarted){AD._usersStarted=1;admLoadUsers();admLoadRegions();if(aGrant())admLoadAA();admLoadCfg();}
+  if(AD.users===null&&!AD._usersStarted){AD._usersStarted=1;admLoadUsers();admLoadRegions();if(aGrant()){admLoadAA();admLoadDoc();}admLoadCfg();}
   AD.rowMenu=null;
   if(AD.sec!=='activity')AD.act.sheet=false;
   if(AD.sec==='activity'&&!AD.act.loaded&&aGrant())actReset();
@@ -328,6 +331,7 @@ function admUsersHTML(){
     aSel('uapp','App',[['','Any'],['vision','Vision']].concat(AD.aa?[['analytics','Analytics']]:[]).concat([['commercial','Commercial'],['landcloud','Land Cloud'],['none','No app access']]),f.app)+
     aSel('ustatus','Status',[['active','Active'],['inactive','Inactive'],['any','Any']],f.status)+
     aSwitch('utest',f.test,'Show test data')+'</div>';
+  if(g)h+=docBarHTML();
   if(AD.usersErr)h+='<div class="ferr" role="alert">Couldn’t refresh users: '+aEsc(AD.usersErr)+' <button type="button" class="adm-btn" data-act="retry-users">↻ Retry</button></div>';
   var list=aVisibleUsers(),hiddenTest=f.test?0:AD.users.filter(function(u){return aIsTest(u.name,u.email);}).length;
   if(!list.length){
@@ -375,13 +379,14 @@ function aUser(id){return (AD.users||[]).filter(function(u){return u.id===id;})[
 /* drawer (edit / add) */
 function admOpenEdit(uid){
   var u=aUser(uid);if(!u)return;
-  var o={role:u.role,phs:(u.packhouses||['All']).slice(),regs:(AD.regMem[uid]||[]).slice(),mgrs:(AD.regMgr[uid]||[]).slice()};
+  var o={role:u.role,phs:(u.packhouses||['All']).slice(),regs:(AD.regMem[uid]||[]).slice(),mgrs:(AD.regMgr[uid]||[]).slice(),depts:docDepts(uid)};
   AD.drawer={mode:'edit',uid:uid,orig:o,d:JSON.parse(JSON.stringify(o)),err:'',busy:false,ret:document.activeElement};
   AD.rowMenu=null;AD._focusLayer=1;admRender();
 }
 function admChanges(){var D=AD.drawer;if(!D||D.mode!=='edit')return [];var o=D.orig,d=D.d,c=[];
   if(o.role!==d.role)c.push('Role: '+aRoleLabel(o.role)+' → '+aRoleLabel(d.role));
-  if(!aSame(o.phs,d.phs)||D.forcePh)c.push('Vision packhouses');
+  if(d.role===DOC_ROLE){if(!aSame(o.depts,d.depts))c.push('Shipments departments');}
+  else if(!aSame(o.phs,d.phs)||D.forcePh)c.push('Vision packhouses');
   if(!aSame(o.regs,d.regs))c.push('Commercial regions');
   var mo=o.mgrs.filter(function(x){return d.regs.indexOf(x)>=0;}),md=d.mgrs.filter(function(x){return d.regs.indexOf(x)>=0;});
   if(!aSame(mo,md))c.push('Region managers');
@@ -400,8 +405,9 @@ function admDrawerHTML(){
     '<div class="hint">'+(self?'You can’t change your own role here.':'Role sets what they can do in each app. <a href="#admin/perms">See permissions</a>')+'</div></div>';
   h+='<div class="fld"><span class="lbl">App access</span>';
   /* Vision */
-  h+='<div class="appacc"><div class="ah"><span class="dot" style="background:var(--gr)"></span><b>Vision</b><span class="val">'+(aHasVision(d.role)?aEsc(aPhWords(d.role,d.phs)):'No access (role)')+'</span></div>';
-  if(aHasVision(d.role)){
+  h+='<div class="appacc"><div class="ah"><span class="dot" style="background:var(--gr)"></span><b>Vision</b><span class="val">'+(d.role===DOC_ROLE?'Shipments only':aHasVision(d.role)?aEsc(aPhWords(d.role,d.phs)):'No access (role)')+'</span></div>';
+  if(d.role===DOC_ROLE)h+='<div class="ab" role="group" aria-label="Shipments departments"><span class="lbl">Works on</span>'+(AD.doc.users?docChips(d.depts,D.orig.role===DOC_ROLE?D.orig.depts:d.depts,'docdep')+(d.depts.length?'':'<span class="hint" style="margin:0;color:var(--go)">Pick at least one, or they see nothing.</span>'):'<span class="hint" style="margin:0">'+(AD.doc.err?'Departments did not load. Reload the page.':'Loading departments…')+'</span>')+'</div>';
+  else if(aHasVision(d.role)){
     if(ADM_ALL_PH[d.role])h+='<div class="ab"><span class="hint" style="margin:0">All packhouses — set by the '+aEsc(aRoleLabel(d.role))+' role.</span></div>';
     else{
       var hasAll=d.phs[0]==='All';
@@ -455,7 +461,7 @@ function admViewDrawerHTML(u){
   h+='<div class="fld"><span class="lbl">Full name</span><div class="ro">'+aEsc(u.name||'—')+'</div></div>';
   h+='<div class="fld"><span class="lbl">Role</span><div class="ro">'+aEsc(aRoleLabel(r))+'</div><div class="hint"><a href="#admin/perms">See permissions</a></div></div>';
   h+='<div class="fld"><span class="lbl">App access</span>';
-  h+='<div class="appacc"><div class="ah"><span class="dot" style="background:var(--gr)"></span><b>Vision</b><span class="val">'+(aHasVision(r)?aEsc(aPhWords(r,u.packhouses)):'No access (role)')+'</span></div></div>';
+  h+='<div class="appacc"><div class="ah"><span class="dot" style="background:var(--gr)"></span><b>Vision</b><span class="val">'+(r===DOC_ROLE?'Shipments only':aHasVision(r)?aEsc(aPhWords(r,u.packhouses)):'No access (role)')+'</span></div></div>';
   h+='<div class="appacc"><div class="ah"><span class="dot" style="background:var(--pu)"></span><b>Commercial</b><span class="val">'+(aHasCom(r)?aEsc(aRegWords(r,AD.regMem[u.id])):'No access (role)')+'</span></div></div>';
   var lc=aLc(r);
   h+='<div class="appacc"><div class="ah"><span class="dot" style="background:var(--te)"></span><b>Land Cloud</b><span class="val">'+(lc?aEsc(lc[0].toUpperCase()+lc.slice(1))+' (role)':'No access (role)')+'</span></div></div>';
@@ -478,7 +484,8 @@ function admAddHTML(){
   h+='<div class="fld"><label for="adE">Email</label><input id="adE" class="inp" type="email" data-fid="adE" data-in="add-email" value="'+aEsc(v.email)+'" placeholder="name@daltexcorp.com" autocomplete="off"></div>';
   if(v.method==='direct')h+='<div class="fld"><label for="adP">Temporary password</label><input id="adP" class="inp" type="text" data-fid="adP" data-in="add-pw" value="'+aEsc(v.pw)+'" autocomplete="off"></div>';
   h+='<div class="fld"><label for="adR">Role</label><select id="adR" data-fid="adR" data-ch="add-role">'+Object.keys(ADM_ROLES).map(function(k){return '<option value="'+k+'"'+(k===v.role?' selected':'')+'>'+aEsc(ADM_ROLES[k].label)+'</option>';}).join('')+'</select></div>';
-  h+='<div class="fld"><label for="adPh">Packhouse</label><select id="adPh" data-fid="adPh" data-ch="add-ph">'+phOpts.map(function(o){return '<option value="'+aEsc(o[0])+'"'+(o[0]===v.ph?' selected':'')+'>'+aEsc(o[1])+'</option>';}).join('')+'</select></div>';
+  if(v.role===DOC_ROLE)h+='<div class="fld"><span class="lbl">Works on</span><div class="chips" role="group" aria-label="Shipments departments">'+docChips(v.depts,v.depts,'docadd')+'</div><div class="hint"'+(v.depts.length?'':' style="color:var(--go)"')+'>'+(v.depts.length?'They see only Shipments, for these departments.':'Pick at least one, or they see nothing.')+'</div></div>';
+  else h+='<div class="fld"><label for="adPh">Packhouse</label><select id="adPh" data-fid="adPh" data-ch="add-ph">'+phOpts.map(function(o){return '<option value="'+aEsc(o[0])+'"'+(o[0]===v.ph?' selected':'')+'>'+aEsc(o[1])+'</option>';}).join('')+'</select></div>';
   if(v.method==='invite')h+='<p class="hint">An invite link is sent from vision@daltexcorp.com. They set their own password.</p>';
   var ok=v.name.trim()&&v.email.trim()&&(v.method==='invite'||v.pw);
   h+='</div><div class="df"><span class="msg"></span><button type="button" class="adm-btn" data-act="dclose">Cancel</button><button type="button" class="adm-btn pri" data-act="addsave"'+(ok&&!D.busy?'':' disabled')+'>'+(D.busy?'Saving…':'Create user')+'</button></div></aside>';
@@ -512,7 +519,12 @@ function admSaveDrawer(){
     },function(e){errs.push(what+': '+((e&&e.message)||'network error'));return null;});}
   var p=Promise.resolve();
   if(o.role!==d.role)p=p.then(function(){return step('Role',sb.from('users').update({role:d.role}).eq('id',uid).select('id'));});
-  if(!aSame(o.phs,d.phs)||D.forcePh)p=p.then(function(){
+  if(d.role===DOC_ROLE&&AD.doc.users){
+    var dAdd=d.depts.filter(function(x){return o.depts.indexOf(x)<0;}),dDel=o.depts.filter(function(x){return d.depts.indexOf(x)<0;});
+    if(dAdd.length)p=p.then(function(){return step('Shipments departments',sb.from('shipments_doc_users').insert(dAdd.map(function(x){return {user_id:uid,department:x};})).select('department'),dAdd.length);});
+    if(dDel.length)p=p.then(function(){return step('Shipments departments',sb.from('shipments_doc_users').delete().eq('user_id',uid).in('department',dDel).select('department'),dDel.length);});
+  }
+  if(d.role!==DOC_ROLE&&(!aSame(o.phs,d.phs)||D.forcePh))p=p.then(function(){
     var newPhs=d.phs,isAll=!!ADM_ALL_PH[d.role],had=u0.phRows||0;
     /* Vision's delete-then-insert. A user with no rows legitimately deletes 0. */
     return step('Packhouses',sb.from('user_packhouse_access').delete().eq('user_id',uid).select('packhouse_id'),had?1:0).then(function(del){
@@ -538,7 +550,7 @@ function admSaveDrawer(){
   var mgrUpd=d.regs.filter(function(rid){var want=d.mgrs.indexOf(rid)>=0,had=o.regs.indexOf(rid)>=0&&o.mgrs.indexOf(rid)>=0;return want!==had;});
   if(mgrUpd.length)p=p.then(function(){return Promise.all(mgrUpd.map(function(rid){return step('Region manager',sb.from('region_members').update({is_manager:d.mgrs.indexOf(rid)>=0}).eq('user_id',uid).eq('region_id',rid).select('region_id'));}));});
   p.catch(function(e){errs.push((e&&e.message)||'Network error');}).then(function(){
-    return Promise.all([admLoadUsers(),admLoadRegions()]);
+    return Promise.all([admLoadUsers(),admLoadRegions(),admLoadDoc()]);
   }).then(function(){
     if(!AD.drawer||AD.drawer.uid!==uid)return;
     var D2=AD.drawer;
@@ -546,7 +558,7 @@ function admSaveDrawer(){
       var nm=(aUser(uid)||u0).name||'This user';
       D2.err=(phLost?'⚠ '+nm+' now has NO Vision packhouses: the old list was removed but the new one did not save. Check the packhouses below and press Save again. ':'')+'Not saved: '+errs.join(' · ');
       D2.forcePh=phLost;
-      var u=aUser(uid);if(u){D2.orig={role:u.role,phs:u.packhouses.slice(),regs:(AD.regMem[uid]||[]).slice(),mgrs:(AD.regMgr[uid]||[]).slice()};}
+      var u=aUser(uid);if(u){D2.orig={role:u.role,phs:u.packhouses.slice(),regs:(AD.regMem[uid]||[]).slice(),mgrs:(AD.regMgr[uid]||[]).slice(),depts:docDepts(uid)};}
       admRender();
       aToast(phLost?nm+' has no packhouses now. Re-save their packhouses.':'Some changes were not saved.',true);}
     else{D2.forcePh=false;admCloseDrawer(true);aToast('Saved');}
@@ -559,14 +571,15 @@ function admAddSave(){
   sb.auth.getSession().then(function(s){
     var tok=s&&s.data&&s.data.session&&s.data.session.access_token;
     if(!tok)throw new Error('Not authenticated.');
-    var body={email:v.email.trim(),full_name:v.name.trim(),role:v.role,packhouse_id:v.ph,send_invite:v.method==='invite'};
+    var body={email:v.email.trim(),full_name:v.name.trim(),role:v.role,packhouse_id:v.role===DOC_ROLE?null:v.ph,send_invite:v.method==='invite'};
     if(v.method==='direct')body.password=v.pw;
     return fetch(DALOS_SUPABASE_URL+'/functions/v1/create-user',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify(body)})
       .then(function(r){return r.json().then(function(dd){return {ok:r.ok,data:dd};});});
   }).then(function(res){
     if(!res.ok)throw new Error('Error: '+((res.data&&res.data.error)||'Unknown error'));
     var snap={name:v.name.trim(),email:v.email.trim(),role:aRoleLabel(v.role),pw:v.pw,method:v.method};
-    AD.drawer=null;var ld=admLoadUsers();
+    var nd=v.role===DOC_ROLE?v.depts.slice():[];
+    AD.drawer=null;var ld=admLoadUsers();if(nd.length)ld=ld.then(function(){return docGrantNew(snap.email,res.data,nd);});
     if(snap.method==='direct'){
       ld.then(function(){var em=snap.email.toLowerCase(),nu=(AD.users||[]).filter(function(x){return String(x.email).toLowerCase()===em;})[0];if(nu)actLog('user.invite_email_prepared',nu.id,{method:'prepared_email'});});
       admEmailDlg('invite',snap);}else aToast('Invite sent to '+snap.email);
@@ -575,7 +588,8 @@ function admAddSave(){
 
 /* ── dialogs ───────────────────────────────────────────────────────────── */
 function admConfirm(o){o.ret=document.activeElement;o.kind='confirm';AD.dlg=o;AD._focusLayer=1;admRender();}
-function admCloseDlg(){var r=AD.dlg&&AD.dlg.ret;AD.dlg=null;admRender();if(r&&document.body.contains(r))try{r.focus();}catch(e){}}
+function admCloseDlg(force){if(AD.dlg&&AD.dlg.kind==='docfields'&&force!==true){if(AD.dlg.busy)return;if(docDirty()){AD.dlg.ask='close';admRender();return;}}
+  var r=AD.dlg&&AD.dlg.ret;AD.dlg=null;admRender();if(r&&document.body.contains(r))try{r.focus();}catch(e){}}
 function admEmailDlg(type,o){
   var url=location.origin+location.pathname;
   var subj=type==='invite'?'Welcome to DalOS — your account is ready':'DalOS — your password has been reset';
@@ -588,6 +602,7 @@ function admEmailDlg(type,o){
 function admLayerHTML(){
   var h=admDrawerHTML(),g=AD.dlg;
   if(!g)return h;
+  if(g.kind==='docfields')return h+docPopHTML(g);
   h+='<div class="scrim dlg-scrim" data-act="dlgx"></div>';
   if(g.kind==='confirm'){
     h+='<div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgT" aria-describedby="dlgD">'+(g.danger?'<div class="warnic" aria-hidden="true">⊘</div>':'')+
@@ -1467,8 +1482,8 @@ function admActivityHTML(){
 }
 
 /* ── events ────────────────────────────────────────────────────────────── */
-var ADM_GRANT_ACTS={adduser:1,addm:1,addsave:1,dsave:1,ddiscard:1,dgo:1,dph:1,dreg:1,dmgr:1,deact:1,react:1,resetpw:1,rpwgo:1,aaok:1,aadeny:1,aarevoke:1,aaclear:1,'retry-aa':1,actuser:1,actuserx:1,actmore:1,actreload:1,actclear:1,actrow:1,actsheet:1,actsheetx:1};
-var ADM_GRANT_CHS={drRole:1,'add-role':1,'add-ph':1,actapp:1,actactor:1,actaction:1,actrange:1,actfrom:1,actto:1};
+var ADM_GRANT_ACTS={docdep:1,docadd:1,docopen:1,docretry:1,docreload:1,docg:1,docask:1,docback:1,docdrop:1,docsave:1,adduser:1,addm:1,addsave:1,dsave:1,ddiscard:1,dgo:1,dph:1,dreg:1,dmgr:1,deact:1,react:1,resetpw:1,rpwgo:1,aaok:1,aadeny:1,aarevoke:1,aaclear:1,'retry-aa':1,actuser:1,actuserx:1,actmore:1,actreload:1,actclear:1,actrow:1,actsheet:1,actsheetx:1};
+var ADM_GRANT_CHS={docf:1,drRole:1,'add-role':1,'add-ph':1,actapp:1,actactor:1,actaction:1,actrange:1,actfrom:1,actto:1};
 var ADM_GRANT_INS={actq:1,aaq:1,'add-name':1,'add-email':1,'add-pw':1,rpw:1};
 function admClick(e){
   var t=e.target.closest('[data-act]');if(!t||t.disabled)return;
@@ -1490,7 +1505,16 @@ function admClick(e){
     case 'pg':f.page+=parseInt(arg,10);window.scrollTo(0,0);break;
     case 'kebab':e.stopPropagation();AD.rowMenu=AD.rowMenu===arg?null:arg;AD._focusMenu=!!AD.rowMenu;break;
     case 'edit':if(e.target.closest('.kw')&&!e.target.closest('.rmenu'))return;admOpenEdit(arg);return;
-    case 'adduser':AD.drawer={mode:'add',v:{name:'',email:'',pw:'',role:'inspector',ph:aActivePH().some(function(p){return p.id==='KZ';})?'KZ':'All',method:'direct'},err:'',busy:false,ret:t};AD._focusLayer=1;break;
+    case 'adduser':AD.drawer={mode:'add',v:{name:'',email:'',pw:'',role:'inspector',depts:[],ph:aActivePH().some(function(p){return p.id==='KZ';})?'KZ':'All',method:'direct'},err:'',busy:false,ret:t};AD._focusLayer=1;break;
+    case 'docdep':case 'docadd':var dl=act==='docdep'?AD.drawer.d:AD.drawer.v,di=dl.depts.indexOf(arg);if(di>=0)dl.depts.splice(di,1);else dl.depts.push(arg);break;
+    case 'docopen':docOpen();return;
+    case 'docretry':admLoadDoc();return;
+    case 'docreload':docFill();return;
+    case 'docg':AD.dlg.open[arg]=!AD.dlg.open[arg];break;
+    case 'docask':AD.dlg.ask='save';break;
+    case 'docback':AD.dlg.ask='';break;
+    case 'docdrop':admCloseDlg(true);return;
+    case 'docsave':docSave();return;
     case 'addm':AD.drawer.v.method=arg;break;
     case 'addsave':admAddSave();return;
     case 'dclose':admCloseDrawer(false);return;
@@ -1605,6 +1629,7 @@ function admChange(e){
   else if(k==='actaction'||k==='actrange'||k==='actfrom'||k==='actto'){AD.act.f[{actaction:'action',actactor:'actor',actrange:'range',actfrom:'from',actto:'to'}[k]]=v;actReset();return;}
   else if(k==='drRole'){AD.drawer.d.role=v;/* region/packhouse rows untouched on role change — same as Vision */}
   else if(k==='add-role')AD.drawer.v.role=v;
+  else if(k==='docf'){var dk=t.getAttribute('data-arg');AD.dlg.v[dk]=t.checked;AD.dlg.ask='';}
   else if(k==='add-ph')AD.drawer.v.ph=v;
   else if(k==='stjump'){S.sub=v;S.q='';}
   else if(k==='selProd'){S.nv.selProd=v;S.nv.selCat='';}
@@ -1663,4 +1688,97 @@ function admTileInfo(cb){
     sb.from('users').select('id',{count:'exact',head:true}).eq('active',true),
     aGrant()?sb.rpc('list_analytics_access_admin'):Promise.resolve(null)
   ]).then(function(rs){cb({users:rs[0]&&!rs[0].error?rs[0].count:null,requests:rs[1]&&!rs[1].error&&rs[1].data?(rs[1].data.requests||[]).length:null});}).catch(function(){cb({});});
+}
+
+/* ── Shipments Doc role (same tables + RPC as Vision's shipments_doc.js) ──────
+   Departments are per person (shipments_doc_users); fields are per role
+   (shipments_doc_fields, saved with set_shipment_doc_fields; admins only).
+   The field list is NOT copied here: docFormFields() runs Vision's own shipment
+   form files in a hidden frame and asks them, so a new form field shows up here
+   by itself, unticked. */
+var DOC_ROLE='shipments_doc',DOC_DEPTS=['orchards','field_crops'],DOC_DN={orchards:'Orchards',field_crops:'Field crops'};
+function docPl(n,w){return n+' '+w+(n===1?'':'s');}
+function docDepts(uid){return ((AD.doc.users||{})[uid]||[]).slice();}
+function docWords(uid){if(!aGrant()||!AD.doc.users)return 'Shipments only';var d=docDepts(uid);
+  return d.length?'Shipments only, '+DOC_DEPTS.filter(function(x){return d.indexOf(x)>=0;}).map(function(x){return DOC_DN[x];}).join(' + '):'nothing picked, sees nothing';}
+function docPeople(){var n=(AD.users||[]).filter(function(u){return u.active&&u.role===DOC_ROLE;}).length;return n===1?'1 person':n+' people';}
+function docChips(cur,was,act){return DOC_DEPTS.map(function(d){var on=cur.indexOf(d)>=0;
+  return '<button type="button" class="pc'+(on!==(was.indexOf(d)>=0)?' chg':'')+'" aria-pressed="'+on+'" data-act="'+act+'" data-arg="'+d+'" data-fid="'+act+'-'+d+'">'+DOC_DN[d]+'</button>';}).join('');}
+function admLoadDoc(){
+  if(!aGrant())return Promise.resolve();
+  AD.doc.err='';
+  return Promise.all([sb.from('shipments_doc_users').select('user_id,department'),sb.from('shipments_doc_fields').select('department,field_key,editable')]).then(function(r){
+    if(r[0].error||r[1].error)throw r[0].error||r[1].error;
+    var u={},f={orchards:{},field_crops:{}};
+    r[0].data.forEach(function(x){(u[x.user_id]=u[x.user_id]||[]).push(x.department);});
+    r[1].data.forEach(function(x){if(f[x.department])f[x.department][x.field_key]=x.editable;});
+    var first=!AD.doc.users,D=AD.drawer;AD.doc.users=u;AD.doc.rows=f;
+    if(first&&D&&D.mode==='edit'){D.orig.depts=docDepts(D.uid);D.d.depts=docDepts(D.uid);} /* drawer opened before this loaded */
+  }).catch(function(e){AD.doc.err=(e&&e.message)||'Load failed';}).then(admRender);
+}
+function docGrantNew(email,data,depts){
+  var u=(AD.users||[]).filter(function(x){return String(x.email).toLowerCase()===email.toLowerCase();})[0],id=u?u.id:data&&(data.user_id||data.id);
+  return Promise.resolve(id?sb.from('shipments_doc_users').insert(depts.map(function(d){return {user_id:id,department:d};})).select('department'):{error:{message:'user not found'}}).then(function(r){
+    if(r.error||(r.data||[]).length<depts.length)throw r.error||new Error('nothing saved');
+  }).catch(function(e){aToast('User added, but their departments were not saved. Open the user and set them: '+((e&&e.message)||''),true);}).then(admLoadDoc);
+}
+function docBarHTML(){
+  var X=AD.doc,n=function(d){var r=X.rows[d];return Object.keys(r).filter(function(k){return r[k];}).length;};
+  return '<div class="card docbar"><div class="grow"><b>Shipments Doc role</b> <span class="hint">· '+docPeople()+'</span><div class="'+(X.err?'bad':'hint')+'"'+(X.err?' role="alert"':'')+'>'+
+    (X.err?'Couldn’t load this role’s fields: '+aEsc(X.err):!X.rows?'Loading…':!n('orchards')&&!n('field_crops')?'No fields are open yet. Set them before giving anyone this role.':'Fields they can change: '+DOC_DEPTS.map(function(d){return DOC_DN[d]+' '+n(d);}).join(' · '))+'</div></div>'+
+    (X.err?'<button type="button" class="adm-btn" data-act="docretry">↻ Retry</button>':'<button type="button" class="adm-btn" data-act="docopen" data-fid="docopen"'+(X.rows?'':' disabled')+'>Set fields for this role</button>')+'</div>';
+}
+/* Ask Vision's own form which fields it has. The frame has no session and no database client; it is removed right after. */
+function docFormFields(){
+  var path=new URL(VISION_URL).pathname,base=location.origin+path,dev=/-dev\//.test(path),fr=null;
+  return fetch(base+'?cb='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Vision did not answer ('+r.status+').');return r.text();}).then(function(t){
+    var cfg='var VISION_IS_DEV='+dev+';',src=[],m,re=/^var (SV2_[A-Z0-9_]+)=(true|false|VISION_IS_DEV);/gm;
+    while((m=re.exec(t)))cfg+='var '+m[1]+'='+m[2]+';';
+    re=/<script src="(shipments_[a-z_]+\.js\?v=[a-z0-9]+)"/g;while((m=re.exec(t)))src.push(m[1]);
+    if(!src.some(function(x){return x.indexOf('shipments_doc.js')===0;}))throw new Error('This version of Vision does not have the Shipments Doc role.');
+    src.push('shipments_v2.js?cb='+Date.now());
+    return new Promise(function(res,rej){
+      fr=document.createElement('iframe');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;fr.title='';
+      fr.style.cssText='position:fixed;left:-9999px;top:0;width:1200px;height:800px;border:0;visibility:hidden';
+      var to=setTimeout(function(){rej(new Error('Vision’s form took too long to load.'));},30000);
+      fr.onload=function(){clearTimeout(to);try{var w=fr.contentWindow;if(!w.ShipV2||!w.SV2Doc)throw new Error('Vision’s form did not load.');res(JSON.parse(JSON.stringify(w.ShipV2.docFields())));}catch(e){rej(e);}};
+      fr.srcdoc='<!DOCTYPE html><html><head><base href="'+base+'"><script>'+cfg+'<\/script>'+src.map(function(x){return '<script src="'+x+'"><\/script>';}).join('')+'</head><body></body></html>';
+      document.body.appendChild(fr);
+    });
+  }).then(function(f){if(fr)fr.remove();if(!DOC_DEPTS.every(function(d){return f[d]&&f[d].length;}))throw new Error('Vision’s form returned no fields.');return f;},function(e){if(fr)fr.remove();throw e;});
+}
+function docOpen(){AD.dlg={kind:'docfields',L:null,v:{},open:{},ask:'',err:'',busy:false,ret:document.activeElement};AD._focusLayer=1;admRender();docFill();}
+function docFill(){var g=AD.dlg;if(!g||g.kind!=='docfields')return;g.err='';admRender();
+  Promise.all([docFormFields(),admLoadDoc()]).then(function(r){if(AD.dlg!==g)return;if(AD.doc.err)throw new Error(AD.doc.err);
+    DOC_DEPTS.forEach(function(d){var s=AD.doc.rows[d],any=Object.keys(s).length;r[0][d].forEach(function(x){x.fields.forEach(function(f){f.isNew=!!any&&!(f.key in s);g.v[d+'|'+f.key]=!!s[f.key];});});});
+    g.L=r[0];AD._focusLayer=1;admRender();
+  }).catch(function(e){if(AD.dlg!==g)return;g.err=(e&&e.message)||'The list did not load.';admRender();});}
+function docEach(g,d,fn){g.L[d].forEach(function(x){x.fields.forEach(fn);});}
+function docDiff(g,d){var n=0,s=AD.doc.rows[d];docEach(g,d,function(f){if(!!s[f.key]!==!!g.v[d+'|'+f.key])n++;});return n;}
+function docUnseen(g,d){var n=0,s=AD.doc.rows[d];docEach(g,d,function(f){if(!(f.key in s))n++;});return n;}
+function docDirty(){var g=AD.dlg;return !!(g&&g.kind==='docfields'&&g.L&&DOC_DEPTS.some(function(d){return docDiff(g,d);}));}
+function docSave(){var g=AD.dlg;if(!g||g.kind!=='docfields'||!g.L||g.busy||!aGrant())return;g.busy=true;g.ask='';g.err='';admRender();
+  var todo=DOC_DEPTS.filter(function(d){return docDiff(g,d)||docUnseen(g,d);});
+  (function next(){var d=todo.shift();if(!d)return Promise.resolve();var f={};docEach(g,d,function(i){f[i.key]=!!g.v[d+'|'+i.key];});
+    return Promise.resolve(sb.rpc('set_shipment_doc_fields',{p_department:d,p_fields:f})).then(function(r){if(r.error)throw r.error;AD.doc.rows[d]=r.data;return next();});})()
+  .then(function(){g.busy=false;admCloseDlg(true);aToast('Saved');},function(e){g.busy=false;g.err='Not saved: '+((e&&e.message)||'try again');admRender();});}
+function docPopHTML(g){
+  var small=window.innerWidth<=760,n=0,nw=0,h='<div class="scrim dlg-scrim" data-act="dlgx"></div><div class="dlg docdlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">'+
+    '<div class="dh"><div style="min-width:0"><h2 id="dlgT">Shipments Doc</h2><small>Fields this role can change. Applies to everyone with the role ('+docPeople()+').</small></div><div class="hsp"></div><button type="button" class="keb" aria-label="Close" data-act="dlgx" data-fid="dlgx" data-autofocus>✕</button></div><div class="db" data-sk="docf">';
+  if(g.err)h+='<div class="ferr" role="alert">'+aEsc(g.err)+(g.L?'':' <button type="button" class="adm-btn" data-act="docreload">↻ Retry</button>')+'</div>';
+  if(!g.L){if(!g.err)h+='<p role="status">Loading the form’s fields…</p>';}
+  else{h+='<div class="docc">';DOC_DEPTS.forEach(function(d){n+=docDiff(g,d);nw+=docUnseen(g,d);var on=0,tot=0;docEach(g,d,function(f){tot++;if(g.v[d+'|'+f.key])on++;});
+      h+='<section aria-label="'+DOC_DN[d]+'"><div class="doch"><b>'+DOC_DN[d]+'</b><span class="hint">'+on+' of '+tot+' can be changed</span></div>';
+      g.L[d].forEach(function(x,i){var id=d+i,op=!small||!!g.open[id],c=x.fields.filter(function(f){return g.v[d+'|'+f.key];}).length,
+          hd='<span class="doct '+(x.where==='Lines'?'l':x.where==='Header'?'h':'')+'">'+aEsc(x.where)+'</span><b>'+aEsc(x.title)+'</b>'+(x.fields.some(function(f){return f.isNew;})?'<span class="doct n">New</span>':'')+'<span class="docn">'+c+'/'+x.fields.length+(small?(op?' ▴':' ▾'):'')+'</span>';
+        h+='<div class="docg">'+(small?'<button type="button" class="docgh" aria-expanded="'+op+'" data-act="docg" data-arg="'+id+'" data-fid="docg-'+id+'">'+hd+'</button>':'<div class="docgh">'+hd+'</div>');
+        if(op){if(x.where==='Lines')h+='<div class="hint docln">A tick opens the field on every line.</div>';
+          h+='<div class="docf">'+x.fields.map(function(f){var k=d+'|'+f.key;return '<label><input type="checkbox" data-ch="docf" data-arg="'+aEsc(k)+'" data-fid="docf-'+aEsc(k)+'"'+(g.v[k]?' checked':'')+(g.busy?' disabled':'')+'><span>'+aEsc(f.label)+(f.isNew?' <span class="doct n">New</span>':'')+(f.note?'<small>'+aEsc(f.note)+'</small>':'')+'</span></label>';}).join('')+'</div>';}
+        h+='</div>';});
+      h+='</section>';});
+    h+='</div><p class="hint">🔒 Never on the list: shipment type, vessel or truck number when it identifies the shipment, loading date and calculated numbers. This role can’t add or remove lines or shipments.</p>';}
+  h+='</div><div class="df">';
+  if(g.ask)h+='<span class="msg" role="alert">'+(g.ask==='close'?'Close without saving your changes?':'This changes the form for '+docPeople()+'.')+'</span><button type="button" class="adm-btn" data-act="docback" data-fid="docback">Go back</button><button type="button" class="adm-btn '+(g.ask==='close'?'dng':'pri')+'" data-act="'+(g.ask==='close'?'docdrop':'docsave')+'" data-fid="docgo">'+(g.ask==='close'?'Discard':'Yes, save')+'</button>';
+  else h+='<span class="msg" role="status">'+(g.busy?'Saving…':n?docPl(n,'unsaved change'):nw?docPl(nw,'field')+' not reviewed yet':'No changes')+'</span><button type="button" class="adm-btn" data-act="dlgx" data-fid="doccx"'+(g.busy?' disabled':'')+'>Cancel</button><button type="button" class="adm-btn pri" data-act="docask" data-fid="docgo"'+((n||nw)&&!g.busy?'':' disabled')+'>Save</button>';
+  return h+'</div></div>';
 }
