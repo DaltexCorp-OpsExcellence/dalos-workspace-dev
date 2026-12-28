@@ -22,22 +22,22 @@
    ───────────────────────────────────────────────────────────────────────────── */
 
 var ADM_ROLES={
-  admin:{label:'Admin',perms:{viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,viewAdmin:1,giveAccess:1,viewConfig:1,viewEscalation:1,escalate:1,allPackhouses:1,viewShipments:1,viewCRM:1,editCRM:1,viewLeads:1,editLeadStatus:1,manageLeads:1}},
-  power_user:{label:'Power User',perms:{viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,viewAdmin:1,viewConfig:1,viewEscalation:1,escalate:1,allPackhouses:1,viewShipments:1,viewCRM:1,editCRM:1,viewLeads:1,editLeadStatus:1,manageLeads:1}},
+  admin:{label:'Admin',perms:{editShipments:1,viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,viewAdmin:1,giveAccess:1,viewConfig:1,viewEscalation:1,escalate:1,allPackhouses:1,viewShipments:1,viewCRM:1,editCRM:1,viewLeads:1,editLeadStatus:1,manageLeads:1}},
+  power_user:{label:'Power User',perms:{editShipments:1,viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,viewAdmin:1,viewConfig:1,viewEscalation:1,escalate:1,allPackhouses:1,viewShipments:1,viewCRM:1,editCRM:1,viewLeads:1,editLeadStatus:1,manageLeads:1}},
   board:{label:'Senior Board',perms:{viewFG:1,editFG:1,viewClientQC:1,viewAnalytics:1,viewEscalation:1,allPackhouses:1,viewShipments:1}},
   qc_manager:{label:'QC Manager',perms:{viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,escalate:1,allPackhouses:1,viewShipments:1}},
   ph_manager:{label:'Packhouse Manager',perms:{viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,viewShipments:1}},
   qc_supervisor:{label:'QC Supervisor',perms:{viewFG:1,createFG:1,editFG:1,approveFG:1,viewClientQC:1,viewAnalytics:1,escalate:1}},
-  shipments_doc:{label:'Shipments Doc',perms:{viewShipments:1}},
+  shipments_doc:{label:'Shipments Doc',perms:{viewShipments:1,editShipmentFields:1}},
   inspector:{label:'Inspector',perms:{viewFG:1,createFG:1,editFG:1}},
-  commercial:{label:'Commercial / Export',perms:{viewFG:1,editFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,allPackhouses:1,viewShipments:1,viewCRM:1,editCRM:1,viewLeads:1,editLeadStatus:1}},
+  commercial:{label:'Commercial / Export',perms:{editShipments:1,viewFG:1,editFG:1,viewClientQC:1,createClientQC:1,viewExport:1,viewAnalytics:1,allPackhouses:1,viewShipments:1,viewCRM:1,editCRM:1,viewLeads:1,editLeadStatus:1}},
   marketing:{label:'Marketing',perms:{viewCRM:1,viewLeads:1,editLeadStatus:1,manageLeads:1}},
   client_qc:{label:'Client QC Management',perms:{viewFG:1,editFG:1,viewClientQC:1,createClientQC:1,allPackhouses:1,viewShipments:1}},
   executive:{label:'Executive',perms:{viewExport:1,viewAnalytics:1,allPackhouses:1,viewShipments:1}},
   agronomy_admin:{label:'Agronomy Admin (Land Cloud)',perms:{}},
   agronomy_viewer:{label:'Agronomy Viewer (Land Cloud)',perms:{}}
 };
-var ADM_PERM_LABELS={viewFG:'View inspections',createFG:'Create inspections',editFG:'Edit inspections',approveFG:'Approve / reject',viewClientQC:'View client reports',createClientQC:'Submit client reports',viewExport:'Export data',viewAnalytics:'Analytics dashboard',viewAdmin:'User management',giveAccess:'Grant access / manage users',viewConfig:'System configuration',viewEscalation:'Board review / escalation queue',escalate:'Escalate batches',allPackhouses:'All packhouses',viewShipments:'View shipments',viewCRM:'CRM — claims & regions (view)',editCRM:'CRM — raise/edit claims, grade, redirect',viewLeads:'Leads — view',editLeadStatus:'Leads — change status & add notes',manageLeads:'Leads — full management (create, import, assign, campaigns)'};
+var ADM_PERM_LABELS={viewFG:'View inspections',createFG:'Create inspections',editFG:'Edit inspections',approveFG:'Approve / reject',viewClientQC:'View client reports',createClientQC:'Submit client reports',viewExport:'Export data',viewAnalytics:'Analytics dashboard',viewAdmin:'User management',giveAccess:'Grant access / manage users',viewConfig:'System configuration',viewEscalation:'Board review / escalation queue',escalate:'Escalate batches',allPackhouses:'All packhouses',viewShipments:'View shipments',editShipments:'Shipments — enter & edit (Manage)',editShipmentFields:'Shipments — change selected fields',viewCRM:'CRM — claims & regions (view)',editCRM:'CRM — raise/edit claims, grade, redirect',viewLeads:'Leads — view',editLeadStatus:'Leads — change status & add notes',manageLeads:'Leads — full management (create, import, assign, campaigns)'};
 var ADM_CRM_SET={viewCRM:1,editCRM:1,viewLeads:1,editLeadStatus:1,manageLeads:1};
 var ADM_LC_ROWS=[
   {label:'Land Cloud — view (structure & blocks)',roles:{admin:1,power_user:1,agronomy_admin:1,agronomy_viewer:1,commercial:1}},
