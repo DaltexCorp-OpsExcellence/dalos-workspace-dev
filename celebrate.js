@@ -2,7 +2,8 @@
    One entry per occasion. Preview any day with ?celebrate=<id>. Hook: celebrateBoot() from showChooser. */
 var CEL_DAYS=[
  {id:'oct6',from:'2026-10-06',to:'2026-10-10',/* shows through Sat 10 Oct, gone Sun 11 Oct (Cairo) */years:53,
-  en:'Happy <em>6th of October</em> — Armed Forces Day',ar:'كل سنة وانتم طيبين بمناسبة ذكرى انتصارات أكتوبر',sub:'6 October 1973 · from all of us at Daltex'}
+  en:'Happy <em>6th of October</em> — Armed Forces Day',ar:'كل سنة وانتم طيبين بمناسبة ذكرى انتصارات أكتوبر',sub:'6 October 1973 · from all of us at Daltex'},
+ {id:'ny27',from:'2026-12-27',to:'2027-01-02',/* gone Sun 3 Jan (Cairo). To switch it off for everyone sooner: set `to` to yesterday, or delete this line */src:'newyear.js?v=1'}
 ];
 var CEL_COLS=['#ce1126','#ffffff','#e9c37a','#ce1126','#f6dca0'];
 function celCairoYmd(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
@@ -59,7 +60,11 @@ function celFireworks(layer){if(celStill())return;
     cx.globalAlpha=1;cx.shadowBlur=0;cx.globalCompositeOperation='source-over';}
   requestAnimationFrame(frame);}
 
+var celLoaded=false;
+function celLoad(src){if(celLoaded)return;celLoaded=true;var go=function(){var s=document.createElement('script');s.src=src;s.async=true;document.body.appendChild(s);};
+  if(window.requestIdleCallback)requestIdleCallback(go,{timeout:2500});else setTimeout(go,600);}
 function celebrateBoot(){if(document.querySelector('.cel-banner,.cel-bunting'))return;var c=celToday();if(!c)return;
+  if(c.src){celLoad(c.src);return;}/* occasion with its own file: fetched only on its dates, once the page is idle */
   var st=document.createElement('style');st.textContent=CEL_CSS;document.head.appendChild(st);
   /* warm the aurora with a hint of red */
   var aur=document.querySelector('.dbd-aur');if(aur){var b=document.createElement('b');b.style.cssText='width:360px;height:360px;background:#8a1a26;top:22%;right:4%;opacity:.5';aur.appendChild(b);}
