@@ -3,7 +3,7 @@
 var CEL_DAYS=[
  {id:'oct6',from:'2026-10-06',to:'2026-10-10',/* shows through Sat 10 Oct, gone Sun 11 Oct (Cairo) */years:53,
   en:'Happy <em>6th of October</em> — Armed Forces Day',ar:'كل سنة وانتم طيبين بمناسبة ذكرى انتصارات أكتوبر',sub:'6 October 1973 · from all of us at Daltex'},
- {id:'ny27',from:'2026-12-27',to:'2027-01-02',/* gone Sun 3 Jan (Cairo). To switch it off for everyone sooner: set `to` to yesterday, or delete this line */src:'newyear.js?v=3'}
+ {id:'ny27',from:'2026-12-27',to:'2027-01-02',/* gone Sun 3 Jan (Cairo). To switch it off for everyone sooner: set `to` to yesterday, or delete this line */src:'newyear.js?v=4'}
 ];
 var CEL_COLS=['#ce1126','#ffffff','#e9c37a','#ce1126','#f6dca0'];
 function celCairoYmd(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
