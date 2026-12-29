@@ -1,6 +1,6 @@
 /* ── Workspace New Year 2027 (loaded by celebrate.js only on its dates, after the page is ready) ──
    Light by design: the show runs once a day (about 13 s), then ONE still frame is drawn and every loop and
-   animation stops. "Celebrate!" (next to the date) plays it again. A slow device drops to fewer sparks, then to the still picture.
+   animation stops. The gold button plays it again. A slow device drops to fewer sparks, then to the still picture.
    Account menu → "New Year look" turns it off for this browser. Reduced motion → still picture, no button.
    Art sits only in empty space: the canvas is behind the cards and everything readable is cut out of it. */
 (function(){
@@ -30,9 +30,11 @@ var css=document.createElement('style');css.textContent=
 +'.ny-play .ny-metal{animation:ny-shine 4s ease-in-out 2.4s 2}.ny-play .ny-roll span{animation:ny-roll 1.5s cubic-bezier(.7,-.1,.2,1.12) .7s backwards}.ny-play .ny-tw{animation:ny-tw 3s ease-in-out infinite}'
 +'@keyframes ny-shine{0%{background-position:130% 0,0 0}60%,100%{background-position:-40% 0,0 0}}@keyframes ny-roll{from{transform:translateY(0)}}@keyframes ny-tw{0%,100%{opacity:1}50%{opacity:.45}}'
 +'.ny-on .dbd-fruit{visibility:hidden}'
-+'.ny-btn{display:inline-flex;align-items:center;gap:7px;position:relative;margin:-7px 0 -7px 6px;height:32px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,226,150,.6);background:linear-gradient(180deg,rgba(255,226,150,.2),rgba(226,170,70,.12));color:#ffe6a6;font:600 13px/1 var(--font-body),sans-serif;letter-spacing:.01em;text-transform:none;cursor:pointer;white-space:nowrap;flex:none;transition:background .2s,color .2s}'
-+'.ny-btn::after{content:"";position:absolute;inset:-7px -4px}.ny-btn:hover{background:linear-gradient(180deg,#ffe9ae,#e6b04a);color:#2a1d05}.ny-btn:focus-visible{outline:2px solid #ffe6a6;outline-offset:3px}.ny-btn svg{width:13px;height:13px;flex:none}'
-+'@media(max-width:760px){.dh-eyebrow .ny-btn{margin-left:auto}.ny-tight .dh-eyebrow-line{display:none}}';
++'.ny-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;position:relative;margin:-8px 0 -8px 8px;height:34px;padding:0 16px 0 12px;border-radius:999px;border:0;background:linear-gradient(180deg,#fff0bd,#f3cd76 45%,#dca23c);color:#2a1d05;font:700 13px/1 var(--font-body),sans-serif;letter-spacing:.005em;text-transform:none;cursor:pointer;white-space:nowrap;flex:none;pointer-events:auto;box-shadow:0 4px 16px rgba(226,170,70,.35),inset 0 1px 0 rgba(255,255,255,.65);transition:filter .2s,transform .2s}'
++'.ny-btn::after{content:"";position:absolute;inset:-5px}.ny-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}.ny-btn:active{transform:none}.ny-btn:focus-visible{outline:2px solid #ffe6a6;outline-offset:3px}.ny-btn svg{width:18px;height:18px;flex:none;overflow:visible}'
++'.ny-nudge{animation:ny-nudge 1.1s ease-out 2}@keyframes ny-nudge{0%{box-shadow:0 0 0 0 rgba(255,217,128,.65),0 4px 16px rgba(226,170,70,.35)}100%{box-shadow:0 0 0 16px rgba(255,217,128,0),0 4px 16px rgba(226,170,70,.35)}}'
++'.ny-slot>.ny-btn{position:absolute;z-index:3;left:50%;bottom:10px;margin:0;height:38px;font-size:14px;transform:translateX(-50%)}'
++'@media(prefers-reduced-motion:reduce){.ny-btn{transition:none}}';
 document.head.appendChild(css);
 
 function spark(x,y,r,c){var k=.13*r;return '<path d="M'+f(x)+' '+f(y-r)+'Q'+f(x+k)+' '+f(y-k)+' '+f(x+r*.62)+' '+f(y)+'Q'+f(x+k)+' '+f(y+k)+' '+f(x)+' '+f(y+r)+'Q'+f(x-k)+' '+f(y+k)+' '+f(x-r*.62)+' '+f(y)+'Q'+f(x-k)+' '+f(y-k)+' '+f(x)+' '+f(y-r)+'Z" fill="'+c+'"/>';}
@@ -66,6 +68,8 @@ function burst(c,sp,t,n,A,lite){var up=.95,w=sp.type==='willow',g=sp.type==='gra
   for(var j=1;j<=S;j++){var bx=x+e[0]*ks[j][0],by=y+e[1]*ks[j][0]+ks[j][1];c.globalAlpha=a*(1-(j-1)/S)*.75;c.lineWidth=lw*(1-(j-1)/S*.7);c.beginPath();c.moveTo(px,py);c.lineTo(bx,by);c.stroke();px=bx;py=by;}
   var z=e[4]?r*.8:Math.max(3.4,r*(g?.05:.06));c.globalAlpha=a;c.drawImage(G,hx-z/2,hy-z/2,z,z);});}
 
+var home=eyebrow,btn=null,played=false,SAY={start:'Start the celebration',now:'Happy New Year!',again:'Celebrate again'};
+function say(k){if(k==='again')played=true;if(k==='start'&&played)k='again';if(btn)btn.lastElementChild.textContent=SAY[k];}
 var els=[],show=null,raf=0,lastKey='',playing=false,off=get(localStorage,KEY_OFF)==='1',lite=get(sessionStorage,KEY_LITE)==='1';
 function add(host,cls,html){var d=document.createElement('div');d.className='ny '+cls;d.setAttribute('aria-hidden','true');d.innerHTML=html||'';host.appendChild(d);els.push(d);return d;}
 /* text lines + cards that art may never touch, in viewport px */
@@ -82,10 +86,10 @@ function fire(host,a,spots){/* a = area in viewport px */
   rest:function(A){S.forEach(function(s,i){burst(c,s,.95+(s.type==='grape'?s.age:s.type==='willow'?s.age*.95:s.age*.78),i,A,lite);});},
   at:function(T,seq){seq.forEach(function(st,n){if(T>=st)burst(c,S[n%S.length],T-st,n%S.length,1,lite);});},n:S.length};}
 function stop(){cancelAnimationFrame(raf);raf=0;playing=false;stage.classList.remove('ny-play');}
-function rest(){stop();if(show){show.cut();show.frame(function(){show.rest(1);});}}
+function rest(){var was=playing;stop();say(was?'again':'start');if(was&&btn&&!off){btn.classList.remove('ny-nudge');void btn.offsetWidth;btn.classList.add('ny-nudge');}if(show){show.cut();show.frame(function(){show.rest(1);});}}
 function visible(){return !document.hidden&&stage.style.display!=='none';}
-/* big = pressed Celebrate!: more bursts, closer together */
-function play(big){if(!show||still){rest();return;}stop();show.cut();void stage.offsetWidth;stage.classList.add('ny-play');playing=true;
+/* big = pressed the button: more bursts, closer together */
+function play(big){if(!show||still){rest();return;}stop();show.cut();void stage.offsetWidth;stage.classList.add('ny-play');playing=true;say('now');if(btn)btn.classList.remove('ny-nudge');
  var seq=[],i,N=big?16:9,gap=big?.6:.95;for(i=0;i<N;i++)seq.push(.35+i*gap);var end=seq[N-1]+3.4,T=0,last=0,cnt=0,sum=0;
  raf=requestAnimationFrame(function tick(now){if(!visible()||!show){rest();return;}var dt=last?now-last:16;last=now;T+=Math.min(dt,100)/1000;
   if(dt<400){cnt++;sum+=dt;}if(cnt===40){var avg=sum/cnt;cnt=sum=0;if(avg>34){if(lite){rest();return;}lite=true;set(sessionStorage,KEY_LITE,'1');}}
@@ -95,12 +99,12 @@ function play(big){if(!show||still){rest();return;}stop();show.cut();void stage.
 function lock(host,o){var txt='<div class="ny-txt"><b class="ny-hi ny-metal" style="font-size:'+o.g+'px">Happy New Year</b>'+(o.row?'<span class="ny-from" style="font-size:'+o.from+'px">from all of us at Daltex</span>':'')+'</div>',yr='<div class="ny-year" style="font-size:'+o.s+'px"><b class="ny-metal">202</b><i class="ny-roll" style="font-style:normal"><span><b class="ny-metal">6</b><b class="ny-metal">7</b></span></i></div>';
  var d=add(host,'ny-lock'+(o.row?' row':''),o.only==='year'?yr:o.only==='text'?txt.replace('</div>','<span class="ny-from" style="font-size:'+o.from+'px">from all of us at Daltex</span></div>'):o.row?yr+txt:txt+yr+'<span class="ny-from" style="font-size:'+o.from+'px">from all of us at Daltex</span>'),h=rect(host);
  d.style.left=Math.round(o.x-h.l+host.scrollLeft-d.offsetWidth/2)+'px';d.style.top=Math.round(o.y-h.t+host.scrollTop-d.offsetHeight/2)+'px';return d;}
-function clear(){stop();document.body.classList.toggle('ny-on',!off);els.forEach(function(e){e.remove();});els=[];show=null;}
-function banner(H,o){var ph=innerWidth<=760,s=document.createElement('div');s.className='ny ny-slot';s.setAttribute('aria-hidden','true');s.style.cssText='height:'+H+'px;margin:'+(ph?'-22px -16px 10px':'-14px -56px 0');body.insertBefore(s,hero);els.push(s);
+function clear(){stop();if(btn)home.appendChild(btn);document.body.classList.toggle('ny-on',!off);els.forEach(function(e){e.remove();});els=[];show=null;}
+function banner(H,o){var ph=innerWidth<=760,s=document.createElement('div');s.className='ny ny-slot';s.setAttribute('aria-hidden','true');s.style.cssText='height:'+H+'px;margin:'+(ph?'-22px -16px 10px':'-14px -56px 0');body.insertBefore(s,hero);els.push(s);if(ph&&btn){s.removeAttribute('aria-hidden');s.appendChild(btn);}
  var b=rect(s),cx=(b.l+b.r)/2,cy=b.t+b.h/2+o.dy,k=o.k,wide=b.w>600,sp=[[cx-4,cy-34*k,118*k,'willow',1.05],[b.r-(wide?70:46),wide?cy+4:b.t+82,wide?50:48,'grape',1.15],[b.l+(wide?78:46),wide?cy-4:b.t+86,wide?56:50,'double',.85],[b.l+(wide?150:40),b.b-34,30,'peony',.75],[b.r-(wide?138:40),b.b-36,wide?26:33,'peony',.95]];
  if(wide)sp[0]=[cx-.13*b.w,cy-22,105*k,'willow',1.05];lock(s,{x:cx,y:cy,s:o.s,g:o.g,from:o.from||12.5,row:o.row});fire(s,b,sp);}
 function build(){clear();if(off)return;var W=innerWidth,ph=W<=760,sh=ph?38:W<=1160?46:Math.max(18,Math.min(W<1600?60:78,(rect(btn||eyebrow).t-rect(tb).b+body.scrollTop)-5)),st=add(tb,'ny-strands');st.style.height=sh+'px';st.innerHTML=strands(W,sh,ph?10:Math.max(sh<30?9:11,sh*.27),ph?3:W<1600?4:5);
- if(W<=1160){if(ph)banner(222,{s:112,g:27,dy:16,k:1});else banner(168,{s:112,g:33,from:14,dy:16,k:.85,row:1});return;}
+ if(W<=1160){if(ph)banner(btn?268:222,{s:112,g:27,dy:btn?-8:16,k:1});else banner(168,{s:112,g:33,from:14,dy:16,k:.85,row:1});return;}
  var B=rect(body),t0=B.t,g=rect(grid),last=[].filter.call(grid.children,function(e){return e.offsetHeight;}).pop(),gb=rect(last).b,first=rect(grid.querySelector('.app-card')),bot=B.b-62,hl=0;
  [].forEach.call(hero.querySelectorAll('.dh-eyebrow>*,.dh-headline'),function(e){if(e.classList.contains('dh-headline')){var R=document.createRange();R.selectNodeContents(e);[].forEach.call(R.getClientRects(),function(r){hl=Math.max(hl,r.right);});}else hl=Math.max(hl,rect(e).r);});
  var gut=B.r-g.r,area={l:B.l,t:t0,r:B.r,b:Math.min(B.b,t0+body.clientHeight)};
@@ -116,9 +120,8 @@ function build(){clear();if(off)return;var W=innerWidth,ph=W<=760,sh=ph?38:W<=11
 function sync(force){if(stage.style.display==='none'||!grid.offsetWidth)return;var k=[innerWidth,innerWidth>1160?innerHeight:0,grid.offsetHeight,hero.offsetHeight,off].join();if(!force&&k===lastKey)return;var was=playing;
  build();lastKey=[innerWidth,innerWidth>1160?innerHeight:0,grid.offsetHeight,hero.offsetHeight,off].join();if(was)play();else rest();}
 
-/* Celebrate! — also turns the look back on if it was switched off */
-var btn=null;
-if(!still){btn=document.createElement('button');btn.type='button';btn.className='ny-btn';btn.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true">'+spark(10,10,10,'currentColor')+'</svg>Celebrate!';btn.setAttribute('aria-label','Celebrate: play the New Year fireworks again');eyebrow.appendChild(btn);if(innerWidth<=400)stage.classList.add('ny-tight');
+/* gold button — also turns the look back on if it was switched off */
+if(!still){btn=document.createElement('button');btn.type='button';btn.className='ny-btn';btn.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M10 7V2.2M10 13v4.8M7 10H2.2M13 10h4.8M7.9 7.9 4.6 4.6M12.1 12.1l3.3 3.3M12.1 7.9l3.3-3.3M7.9 12.1l-3.3 3.3"/></svg><span>'+SAY.start+'</span>';home.appendChild(btn);btn.style.minWidth=Math.ceil(btn.offsetWidth)+'px';
  btn.addEventListener('click',function(){if(off)setOff(false);body.scrollTo&&innerWidth>1160&&body.scrollTo({top:0});play(true);});}
 function setOff(v){off=v;set(localStorage,KEY_OFF,v?'1':null);label();sync(true);}
 /* on/off in the account menu (no data-mi: the menu treats every other data-mi as sign out) */
