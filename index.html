@@ -511,6 +511,8 @@ function trySetPw(){
   function doUpdate(){
     sb.auth.updateUser({password:p}).then(function(res){
       if(res.error){err(res.error.message||'Could not set password.');return;}
+      /* password saved: drop ?invite=1 and the token hash, so a refresh or sign-out on this tab doesn't ask for a password again */
+      try{var _sp=new URLSearchParams(location.search);_sp.delete('invite');var _q=_sp.toString();history.replaceState(null,'',location.pathname+(_q?'?'+_q:''));}catch(e){}
       $('setPwFields').style.display='none';$('setPwDone').style.display='block';
       sb.auth.getSession().then(function(s){
         var u=s&&s.data&&s.data.session&&s.data.session.user;
